@@ -21,6 +21,21 @@ export interface SpawnResult {
   firstWorkerName: string | null;
 }
 
+/**
+ * Stagger delay between consecutive worker spawns (ms).
+ *
+ * Multiple pi processes starting simultaneously race on the global
+ * settings lockfile (~/.pi/agent/settings.json) via proper-lockfile.
+ * A short delay lets the first process clear the lock before the next
+ * one attempts to acquire it.
+ */
+const SPAWN_STAGGER_MS = 500;
+
+/** Synchronous sleep — blocks the event loop for `ms` milliseconds. */
+function sleepSync(ms: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
 export function spawnWorkersForReadyTasks(
   cwd: string,
   maxWorkers: number,
@@ -63,6 +78,9 @@ export function spawnWorkersForReadyTasks(
     logFeedEvent(cwd, lw.name, "task.start", task.id, task.title);
     if (!firstWorkerName) firstWorkerName = lw.name;
     assigned++;
+
+    // Stagger to avoid lockfile contention on the next spawn
+    if (assigned < maxWorkers) sleepSync(SPAWN_STAGGER_MS);
   }
 
   while (assigned < maxWorkers) {
@@ -77,6 +95,9 @@ export function spawnWorkersForReadyTasks(
 
     if (!firstWorkerName) firstWorkerName = worker.name;
     assigned++;
+
+    // Stagger to avoid lockfile contention on the next spawn
+    if (assigned < maxWorkers) sleepSync(SPAWN_STAGGER_MS);
   }
 
   return { assigned, firstWorkerName };
