@@ -150,6 +150,13 @@ export async function spawnAgents(
 
     while (running.length < autonomousState.concurrency && queue.length > 0) {
       if (options.signal?.aborted) break;
+
+      // Stagger spawns to avoid lockfile contention on ~/.pi/agent/settings.json.
+      // Multiple pi processes starting simultaneously race on proper-lockfile.
+      if (running.length > 0) {
+        await new Promise(r => setTimeout(r, 3_000));
+      }
+
       const { task, index } = queue.shift()!;
       const promise = runAgent(task, index, cwd, agents, config, runId, artifactsDir, options)
         .then(result => {

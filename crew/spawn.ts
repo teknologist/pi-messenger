@@ -29,7 +29,7 @@ export interface SpawnResult {
  * A short delay lets the first process clear the lock before the next
  * one attempts to acquire it.
  */
-const SPAWN_STAGGER_MS = 500;
+const SPAWN_STAGGER_MS = 3_000;
 
 /** Synchronous sleep — blocks the event loop for `ms` milliseconds. */
 function sleepSync(ms: number): void {
